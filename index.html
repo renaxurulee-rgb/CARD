@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rulee Medical Christmas Card Studio</title>
+<style>
+  :root { color-scheme: light; --wine:#651d2b; --wine2:#8b2938; --gold:#d8b879; --cream:#fff6e8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial,Helvetica,sans-serif; background:#f3eee8; color:#30252a; }
+  .app { max-width:1240px; margin:0 auto; padding:28px 20px 48px; }
+  header { margin-bottom:20px; }
+  h1 { margin:0 0 8px; font:600 27px Georgia,serif; color:#57202c; }
+  .sub { margin:0; color:#75676a; line-height:1.55; }
+  .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:20px 0 16px; }
+  button { border:0; border-radius:8px; padding:11px 16px; background:#6b2332; color:white; font-weight:600; cursor:pointer; }
+  button.secondary { background:#fff; color:#592431; border:1px solid #d9c9c3; }
+  button:hover { filter:brightness(1.06); }
+  .status { font-size:13px; color:#76666a; margin-left:4px; }
+  .preview-wrap { background:#fff; border:1px solid #e5dcd7; border-radius:14px; padding:16px; box-shadow:0 8px 30px rgba(55,25,30,.07); }
+  #preview { display:block; width:100%; height:auto; background:#651d2b; }
+  .note { font-size:13px; color:#76666a; line-height:1.6; margin-top:14px; }
+  @media (max-width:650px) { .app{padding:20px 12px 32px} h1{font-size:23px} .preview-wrap{padding:7px} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Rulee Medical · Christmas Card Studio</h1>
+    <p class="sub">A warm burgundy-and-gold corporate Christmas greeting. Switch formats and export a high-resolution PNG or editable SVG.</p>
+  </header>
+  <div class="toolbar">
+    <button id="landscape" class="secondary">Landscape 16:9</button>
+    <button id="portrait" class="secondary">Portrait 4:5</button>
+    <button id="png">Download PNG · 3×</button>
+    <button id="svg" class="secondary">Download SVG</button>
+    <span class="status" id="status">Ready · 1600 × 900</span>
+  </div>
+  <div class="preview-wrap"><svg id="preview" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rulee Medical Christmas greeting card"></svg></div>
+  <p class="note">Logo file: <code>assets/rulee-logo.webp</code>. Keep the assets folder beside index.html. For local preview, run <code>python -m http.server 8000</code> in this folder and open <code>http://localhost:8000</code>. The PNG export is rendered at three times the card dimensions.</p>
+</div>
+<script>
+const LOGO_URL = "assets/rulee-logo.webp";
+const copy = {
+  title: "Merry Christmas",
+  subtitle: "& Happy New Year",
+  thanks: "Thank you for your trust and partnership.",
+  wish1: "May this festive season bring you joy, peace, and happiness,",
+  wish2: "and may the New Year be filled with new opportunities,",
+  wish3: "good health and continued success.",
+  closing1: "Wishing you and your team a very Merry Christmas",
+  closing2: "and a prosperous New Year!",
+  tagline: "Reliable Materials. Better Care."
+};
+let mode = "landscape";
+let logoData = null;
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])); }
+
+async function loadLogo(){
+  if (logoData) return logoData;
+  const response = await fetch(LOGO_URL);
+  if (!response.ok) throw new Error("Could not load assets/rulee-logo.webp");
+  const blob = await response.blob();
+  logoData = await new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=reject;
+    reader.readAsDataURL(blob);
+  });
+  return logoData;
+}
+
+function snowflakes(w,h){
+  let out="";
+  const pts = [[.07,.19,15],[.91,.14,19],[.84,.34,11],[.12,.76,10],[.95,.72,13],[.52,.09,8]];
+  for(const [x,y,r] of pts){
+    const X=(x*w).toFixed(1), Y=(y*h).toFixed(1);
+    out += `<g transform="translate(${X} ${Y})" stroke="#f7dfad" stroke-width="1.8" opacity=".75" stroke-linecap="round">
+      <path d="M-${r} 0H${r}M0 -${r}V${r}M-${r*.7} -${r*.7}L${r*.7} ${r*.7}M-${r*.7} ${r*.7}L${r*.7} -${r*.7}"/>
+      <circle r="2.3" fill="#f7dfad" stroke="none"/></g>`;
+  }
+  return out;
+}
+function pineBranch(x,y,scale,flip=1){
+  return `<g transform="translate(${x} ${y}) scale(${scale*flip} ${scale})" opacity=".95">
+    <path d="M0 0 Q65 25 145 118" fill="none" stroke="#344c36" stroke-width="5"/>
+    ${Array.from({length:9},(_,i)=>{let t=i/8;let px=145*t,py=118*t;return `<path d="M${px} ${py} l-${22+i} -${15+i*.4} M${px} ${py} l-${13+i} ${17+i*.5} M${px} ${py} l${8+i} -${20+i*.4} M${px} ${py} l${17+i} ${12+i*.5}" stroke="#526a49" stroke-width="4" stroke-linecap="round"/>`}).join("")}
+    <circle cx="95" cy="75" r="8" fill="#c89d58"/><circle cx="119" cy="94" r="6" fill="#a83d43"/>
+  </g>`;
+}
+function gift(x,y,w,h,color){
+ return `<g transform="translate(${x} ${y})">
+  <rect x="0" y="14" width="${w}" height="${h-14}" rx="4" fill="${color}" stroke="#e7c98e" stroke-width="2"/>
+  <rect x="${w*.43}" y="14" width="${w*.14}" height="${h-14}" fill="#d8b879"/>
+  <rect x="-4" y="8" width="${w+8}" height="16" rx="3" fill="#f4e4c8"/>
+  <path d="M${w/2} 9 C${w*.12} -22 ${w*.08} 7 ${w/2} 9 C${w*.92} -22 ${w*.88} 7 ${w/2} 9" fill="none" stroke="#d8b879" stroke-width="5"/>
+ </g>`;
+}
+function tree(x,y,s){
+ return `<g transform="translate(${x} ${y}) scale(${s})">
+  <path d="M0 -260 L-65 -150 H-33 L-98 -65 H-53 L-125 25 H125 L53 -65 H98 L33 -150 H65 Z" fill="#244b37" stroke="#d6b77b" stroke-width="2"/>
+  <path d="M0 -260 L0 25" stroke="#d8b879" stroke-width="2" opacity=".35"/>
+  <path d="M-10 25H10V75H-10Z" fill="#59362b"/>
+  ${Array.from({length:22},(_,i)=>{let yy=-220+i*11;let xx=Math.sin(i*2.1)*55;return `<circle cx="${xx}" cy="${yy}" r="${i%3===0?4:2.8}" fill="${i%2?'#e6c77e':'#fff0cf'}" opacity=".95"/>`}).join("")}
+  <path d="M0 -280 L-12 -253 H12 Z" fill="#f4d58c" stroke="#fff2ce" stroke-width="2"/>
+ </g>`;
+}
+function makeSVG(w,h,portrait){
+ const left = portrait ? 70 : 82;
+ const center = portrait ? w/2 : w*.36;
+ const titleY = portrait ? 430 : 390;
+ const textSize = portrait ? 29 : 27;
+ const logoW = portrait ? 250 : 230;
+ const logoH = logoW*.48;
+ const treeMarkup = portrait ? tree(w*.5,h*.77,1.05) : tree(w*.79,h*.68,.92);
+ const giftMarkup = portrait
+   ? gift(w*.22,h*.83,115,90,"#6c2633")+gift(w*.63,h*.85,135,105,"#314d68")
+   : gift(w*.69,h*.83,110,86,"#6c2633")+gift(w*.81,h*.86,135,105,"#314d68");
+ const logoX = portrait ? (w-logoW)/2 : left;
+ const companyX = portrait ? w/2 : left+logoW+38;
+ const companyAnchor = portrait ? "middle" : "start";
+ const logoPanel = `<rect x="${logoX-12}" y="${portrait?48:48}" width="${portrait?logoW+24:logoW+24}" height="${logoH+24}" rx="9" fill="#fff7e9" opacity=".97"/>
+   <image href="${esc(LOGO_URL)}" x="${logoX}" y="${portrait?60:60}" width="${logoW}" height="${logoH}" preserveAspectRatio="xMidYMid meet"/>`;
+ const company = portrait
+  ? `<text x="${w/2}" y="${60+logoH+55}" text-anchor="middle" fill="#fff6e8" font-family="Arial,sans-serif" font-size="25" font-weight="600">Suzhou Rulee Medical Healthcare Co., Ltd.</text>`
+  : `<text x="${companyX}" y="100" fill="#fff6e8" font-family="Arial,sans-serif" font-size="26" font-weight="600">Suzhou Rulee Medical</text>
+   <text x="${companyX}" y="135" fill="#fff6e8" font-family="Arial,sans-serif" font-size="26" font-weight="600">Healthcare Co., Ltd.</text>`;
+ const title = portrait
+  ? `<text x="${w/2}" y="${titleY}" text-anchor="middle" fill="#e9c681" font-family="Georgia,serif" font-size="91" font-style="italic">${esc(copy.title)}</text>`
+  : `<text x="${center}" y="${titleY}" text-anchor="middle" fill="#e9c681" font-family="Georgia,serif" font-size="88" font-style="italic">${esc(copy.title)}</text>`;
+ const subY = titleY + (portrait?72:68);
+ const bodyStart = subY + (portrait?88:82);
+ const bodyX = portrait ? w/2 : w*.36;
+ const bodyAnchor = "middle";
+ const body = `<text x="${bodyX}" y="${bodyStart}" text-anchor="${bodyAnchor}" fill="#fff8ed" font-family="Georgia,serif" font-size="${portrait?38:35}">${esc(copy.subtitle)}</text>
+   <path d="M${bodyX-175} ${bodyStart+28}H${bodyX-40} M${bodyX+40} ${bodyStart+28}H${bodyX+175}" stroke="#d8b879" stroke-width="2"/>
+   <text x="${bodyX}" y="${bodyStart+91}" text-anchor="middle" fill="#fff6e8" font-family="Arial,sans-serif" font-size="${textSize}" font-weight="600">${esc(copy.thanks)}</text>
+   <text x="${bodyX}" y="${bodyStart+139}" text-anchor="middle" fill="#fff6e8" font-family="Arial,sans-serif" font-size="${textSize-1}">${esc(copy.wish1)}</text>
+   <text x="${bodyX}" y="${bodyStart+178}" text-anchor="middle" fill="#fff6e8" font-family="Arial,sans-serif" font-size="${textSize-1}">${esc(copy.wish2)}</text>
+   <text x="${bodyX}" y="${bodyStart+217}" text-anchor="middle" fill="#fff6e8" font-family="Arial,sans-serif" font-size="${textSize-1}">${esc(copy.wish3)}</text>
+   <text x="${bodyX}" y="${bodyStart+292}" text-anchor="middle" fill="#edcf91" font-family="Georgia,serif" font-size="${portrait?29:27}" font-style="italic">${esc(copy.closing1)}</text>
+   <text x="${bodyX}" y="${bodyStart+330}" text-anchor="middle" fill="#edcf91" font-family="Georgia,serif" font-size="${portrait?29:27}" font-style="italic">${esc(copy.closing2)}</text>`;
+ const taglineY = portrait ? h-65 : h-58;
+ const tagline = `<text x="${portrait?w/2:w*.36}" y="${taglineY}" text-anchor="middle" fill="#fff5e4" font-family="Arial,sans-serif" font-size="${portrait?23:22}" letter-spacing="3">${esc(copy.tagline)}</text>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4e1726"/><stop offset=".48" stop-color="#7a2635"/><stop offset="1" stop-color="#3c1725"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#dcae68" stop-opacity=".32"/><stop offset="1" stop-color="#dcae68" stop-opacity="0"/></radialGradient>
+  <pattern id="grain" width="90" height="90" patternUnits="userSpaceOnUse"><circle cx="12" cy="18" r="1" fill="#fff" opacity=".10"/><circle cx="64" cy="55" r="1.2" fill="#f4d9a5" opacity=".12"/><circle cx="38" cy="78" r=".8" fill="#fff" opacity=".09"/></pattern>
+ </defs>
+ <rect width="100%" height="100%" fill="url(#bg)"/>
+ <ellipse cx="${portrait?w*.52:w*.78}" cy="${portrait?h*.76:h*.62}" rx="${portrait?w*.7:w*.43}" ry="${portrait?h*.32:h*.5}" fill="url(#glow)"/>
+ <rect width="100%" height="100%" fill="url(#grain)"/>
+ ${snowflakes(w,h)}
+ ${pineBranch(portrait?15:0,portrait?20:0,portrait?.8:.9,1)}
+ ${pineBranch(portrait?w-150:w-170,portrait?15:0,portrait?.85:.9,-1)}
+ ${treeMarkup}
+ ${giftMarkup}
+ <path d="M0 ${h-25} Q${w*.25} ${h-75} ${w*.5} ${h-28} T${w} ${h-38} V${h} H0Z" fill="#f5e9d7" opacity=".10"/>
+ ${logoPanel}${company}
+ ${title}
+ <text x="${center}" y="${subY}" text-anchor="middle" fill="#fff6e8" font-family="Georgia,serif" font-size="${portrait?40:38}">${esc(copy.subtitle)}</text>
+ ${body}
+ ${tagline}
+ <rect x="18" y="18" width="${w-36}" height="${h-36}" rx="8" fill="none" stroke="#d8b879" stroke-width="2" opacity=".62"/>
+ </svg>`;
+}
+function render(){
+ const portrait = mode==="portrait";
+ const w = portrait?1080:1600, h=portrait?1350:900;
+ const root=document.getElementById("preview");
+ root.outerHTML=makeSVG(w,h,portrait).replace('<svg ','<svg id="preview" ');
+ document.getElementById("status").textContent=`Ready · ${w} × ${h}`;
+ document.getElementById("landscape").classList.toggle("secondary",!portrait);
+ document.getElementById("portrait").classList.toggle("secondary",portrait);
+}
+function downloadBlob(blob,name){
+ const a=document.createElement("a"); const url=URL.createObjectURL(blob); a.href=url; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function exportSVG(){
+ const root=document.getElementById("preview");
+ const data=await loadLogo();
+ const svg=makeSVG(mode==="portrait"?1080:1600,mode==="portrait"?1350:900,mode==="portrait");
+ const embedded=svg.replaceAll(`href="${LOGO_URL}"`,`href="${data}"`);
+ downloadBlob(new Blob([embedded],{type:"image/svg+xml;charset=utf-8"}),`rulee-christmas-${mode}.svg`);
+}
+async function exportPNG(){
+ const status=document.getElementById("status");
+ try{
+  status.textContent="Preparing high-resolution PNG…";
+  const data=await loadLogo();
+  const w=mode==="portrait"?1080:1600, h=mode==="portrait"?1350:900;
+  const svg=makeSVG(w,h,mode==="portrait").replaceAll(`href="${LOGO_URL}"`,`href="${data}"`);
+  const blob=new Blob([svg],{type:"image/svg+xml;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const img=new Image();
+  img.onload=()=>{
+    const canvas=document.createElement("canvas"); canvas.width=w*3; canvas.height=h*3;
+    const ctx=canvas.getContext("2d"); ctx.scale(3,3); ctx.drawImage(img,0,0,w,h);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(png=>{downloadBlob(png,`rulee-christmas-${mode}-3x.png`);status.textContent=`Downloaded · ${w*3} × ${h*3} PNG`;}, "image/png");
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);throw new Error("PNG rendering failed");};
+  img.src=url;
+ }catch(e){status.textContent=e.message;alert(e.message+"\\nPlease run the project through a local web server or GitHub Pages.");}
+}
+document.getElementById("landscape").addEventListener("click",()=>{mode="landscape";render();});
+document.getElementById("portrait").addEventListener("click",()=>{mode="portrait";render();});
+document.getElementById("png").addEventListener("click",exportPNG);
+document.getElementById("svg").addEventListener("click",exportSVG);
+render();
+</script>
+</body>
+</html>
